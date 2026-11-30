@@ -168,6 +168,22 @@ nav button.on{color:var(--green);font-weight:600}
 .gate-card input{text-transform:uppercase;letter-spacing:2px;text-align:center;font-weight:700}
 .gate-card .g-err{font-size:12px;color:var(--red);min-height:18px;margin-top:8px}
 .gate-card .g-note{font-size:11px;color:var(--sub);margin-top:14px;line-height:1.6;text-align:left}
+/* 打卡日历 */
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin:4px 0 8px}
+.cal-head b{font-size:15px}
+.cal-head button{border:1px solid var(--line);background:#fff;width:34px;height:34px;border-radius:10px;font-size:16px;cursor:pointer;color:var(--ink)}
+.cal-week,.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal-week span{text-align:center;font-size:11px;color:var(--sub);padding:2px 0}
+.cal-day{aspect-ratio:1;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;background:#f0f3f1;color:var(--sub);cursor:pointer;position:relative;border:0;padding:0;font-family:inherit}
+.cal-day.blank{background:transparent;cursor:default}
+.cal-day.st-ok{background:var(--green);color:#fff}
+.cal-day.st-over{background:var(--red);color:#fff}
+.cal-day.st-half{background:var(--orange);color:#fff}
+.cal-day.today{box-shadow:inset 0 0 0 2px var(--ink)}
+.cal-day.sel{outline:2.5px solid var(--blue);outline-offset:1px}
+.cal-day .wt{position:absolute;bottom:1px;font-size:8px;font-weight:400;opacity:.92}
+.cal-legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;font-size:11px;color:var(--sub)}
+.cal-legend .dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:4px;vertical-align:-1px}
 input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
 </style>
 </head>
@@ -265,6 +281,37 @@ input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
     <div id="meals-box"></div>
   </div>
 
+  <!-- ========== 坚持打卡页 ========== -->
+  <div class="page" id="page-cal">
+    <div class="card">
+      <h2>📅 坚持日历 <span class="tag" id="cal-stat"></span></h2>
+      <div class="cal-head"><button id="cal-prev">‹</button><b id="cal-month"></b><button id="cal-next">›</button></div>
+      <div class="cal-week"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+      <div class="cal-grid" id="cal-grid"></div>
+      <div class="cal-legend">
+        <span><i class="dot" style="background:var(--green)"></i>达标</span>
+        <span><i class="dot" style="background:var(--orange)"></i>吃得偏少</span>
+        <span><i class="dot" style="background:var(--red)"></i>吃超了</span>
+        <span><i class="dot" style="background:#f0f3f1;border:1px solid var(--line)"></i>没记录</span>
+      </div>
+      <p class="hint" style="margin-top:8px">打了勾「吃完」才算打卡；点击任意日期可查看当天详情。数据保存在本机，记得定期用「记忆码」备份。</p>
+    </div>
+    <div class="card" id="cal-detail" style="display:none"></div>
+    <div class="card">
+      <h2>⚖️ 体重记录</h2>
+      <div style="display:flex;gap:8px">
+        <input id="wt-input" type="number" step="0.1" placeholder="今天的体重 kg" style="flex:1;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;font-size:15px;background:#fafbfa">
+        <button class="btn small" id="btn-wt" style="padding:10px 18px">记录</button>
+      </div>
+      <div class="pill-row" id="wt-stats"></div>
+      <p class="hint" style="margin-top:6px">💡 体重每天波动 0.5–1kg 很正常（水分 / 肠道内容物），看趋势别看单点。建议每周固定 1–2 天、早晨空腹上秤。记录过的日期会在日历格子下面标 ⚖。</p>
+    </div>
+    <div class="card">
+      <h2>📈 体重曲线 <span class="tag">最近 30 次记录</span></h2>
+      <div id="wt-chart"></div>
+    </div>
+  </div>
+
   <!-- ========== 原理页 ========== -->
   <div class="page" id="page-how">
     <div class="card">
@@ -289,6 +336,7 @@ input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
     <div class="sheet-head"><h3 id="pick-title">添加食物</h3><button class="x" onclick="closeModal('md-pick')">✕</button></div>
     <div class="sheet-body">
       <div class="search-row"><input id="pick-search" type="search" placeholder="🔍 搜索食物，如：鸡蛋 / 燕麦 / 沙拉酱"></div>
+      <div id="mix-strip" style="display:none;padding:4px 0 8px"></div>
       <div class="cat-tabs" id="pick-tabs"></div>
       <div id="pick-list"></div>
       <div id="pick-custom">
@@ -357,6 +405,14 @@ input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
   </div>
 </div>
 
+<!-- 自由搭配结果弹窗 -->
+<div class="modal" id="md-mix">
+  <div class="sheet">
+    <div class="sheet-head"><h3 id="mix-title">🎨 自由搭配</h3><button class="x" onclick="closeModal('md-mix')">✕</button></div>
+    <div class="sheet-body" id="mix-body"></div>
+  </div>
+</div>
+
 <!-- 激活门槛 -->
 <div id="gate">
   <div class="gate-card">
@@ -386,6 +442,7 @@ input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
 <nav>
   <button class="on" data-pg="page-plan"><span class="ico">📋</span>计划</button>
   <button data-pg="page-diary"><span class="ico">🍽️</span>今日餐盘</button>
+  <button data-pg="page-cal"><span class="ico">📅</span>坚持打卡</button>
   <button data-pg="page-how"><span class="ico">📖</span>原理</button>
 </nav>
 <div class="toast" id="toast"></div>
@@ -423,7 +480,7 @@ $("#gate-code").addEventListener("keydown",e=>{if(e.key==="Enter")tryActivate()}
 function openMemo(){$("#md-memo").classList.add("on")}
 function exportMemo(){
   const s=store();
-  const data=JSON.stringify({profile:s.profile||null,plan:s.plan||null,log:s.log||null,myFridge:s.myFridge||[],customFoods:s.customFoods||[],license:s.license||null});
+  const data=JSON.stringify({profile:s.profile||null,plan:s.plan||null,log:s.log||null,myFridge:s.myFridge||[],customFoods:s.customFoods||[],license:s.license||null,dayHist:s.dayHist||{},weights:s.weights||{}});
   return "HSGMEMO1."+btoa(unescape(encodeURIComponent(data)));
 }
 function importMemo(txt){
@@ -438,6 +495,8 @@ function importMemo(txt){
     if(o.log)s.log=o.log;
     if(o.myFridge)s.myFridge=o.myFridge;
     if(o.customFoods)s.customFoods=o.customFoods;
+    if(o.dayHist)s.dayHist=o.dayHist;
+    if(o.weights)s.weights=o.weights;
     if(o.license)s.license=o.license;
     save(s);
     return true;
@@ -463,6 +522,7 @@ let log={date:"",meals:{breakfast:[],lunch:[],dinner:[],snack:[]},water:0};
 const MEALS=[["breakfast","早餐"],["lunch","午餐"],["dinner","晚餐"],["snack","加餐/小食"]];
 const MEALRATIO={breakfast:.25,lunch:.35,dinner:.30,snack:.10};
 let customFoods=[];
+let weights={},dayHist={},mixMeal=null,mixList=[],mixResults=null,selDate=null,calY=null,calM=null;
 
 function allFoods(){return FOODS.concat(customFoods)}
 function foodByName(n){return allFoods().find(f=>f.n===n)}
@@ -536,8 +596,9 @@ $$("nav button").forEach(b=>b.onclick=()=>{
   $$("nav button").forEach(x=>x.classList.remove("on"));b.classList.add("on");
   $$(".page").forEach(x=>x.classList.remove("on"));$("#"+b.dataset.pg).classList.add("on");
   if(b.dataset.pg==="page-diary") renderDiary();
+  if(b.dataset.pg==="page-cal"){renderCal();renderWeight()}
 });
-function goto(page){ $$("nav button").forEach(x=>x.dataset.pg===page?x.classList.add("on"):x.classList.remove("on")); $$(".page").forEach(x=>x.classList.remove("on")); $("#"+page).classList.add("on"); if(page==="page-diary")renderDiary(); }
+function goto(page){ $$("nav button").forEach(x=>x.dataset.pg===page?x.classList.add("on"):x.classList.remove("on")); $$(".page").forEach(x=>x.classList.remove("on")); $("#"+page).classList.add("on"); if(page==="page-diary")renderDiary(); if(page==="page-cal"){renderCal();renderWeight()} }
 
 /* ============ 生成计划 ============ */
 $("#btn-gen").onclick=()=>{
@@ -587,15 +648,25 @@ $("#btn-copy").onclick=()=>{
 
 /* ============ 今日餐盘 ============ */
 function loadLog(){
-  const s=store();customFoods=s.customFoods||[];myFridge=s.myFridge||[];renderFridge();
+  const s=store();customFoods=s.customFoods||[];myFridge=s.myFridge||[];weights=s.weights||{};dayHist=s.dayHist||{};renderFridge();
   if(s.profile&&s.plan){profile=s.profile;plan=s.plan;renderPlan();$("#f-sex").value=profile.sex;$("#f-age").value=profile.age;$("#f-height").value=profile.height;$("#f-weight").value=profile.weight;if(profile.bf)$("#f-bf").value=profile.bf;$("#f-act").value=profile.act;$("#f-goal").value=profile.goal;}
   const l=s.log;
-  if(l&&l.date===todayKey()){log=l}else{log={date:todayKey(),meals:{breakfast:[],lunch:[],dinner:[],snack:[]},water:0};}
+  if(l&&l.date===todayKey()){log=l}
+  else{
+    // 跨天了：把上一天的记录归档进历史，供日历统计
+    if(l&&l.date&&l.meals){
+      const t=dayTotalsOf(l);
+      if(t.k>0||l.water>0)dayHist[l.date]={k:round(t.k),p:round(t.p),f:round(t.f),cb:round(t.cb),water:l.water||0};
+      s.dayHist=dayHist;save(s);
+    }
+    log={date:todayKey(),meals:{breakfast:[],lunch:[],dinner:[],snack:[]},water:0};
+  }
 }
 function saveLog(){const s=store();s.log=log;s.customFoods=customFoods;save(s)}
 function itemNut(it){const f=foodByName(it.n);if(!f)return{k:0,p:0,f:0,cb:0};const r=it.g/100;return{k:f.k*r,p:f.p*r,f:f.f*r,cb:f.cb*r}}
 function mealNut(m){return log.meals[m].reduce((a,it)=>{if(!it.eaten)return a;const n=itemNut(it);a.k+=n.k;a.p+=n.p;a.f+=n.f;a.cb+=n.cb;return a},{k:0,p:0,f:0,cb:0})}
 function mealNutPlanned(m){return log.meals[m].reduce((a,it)=>{const n=itemNut(it);a.k+=n.k;a.p+=n.p;a.f+=n.f;a.cb+=n.cb;return a},{k:0,p:0,f:0,cb:0})}
+function dayTotalsOf(l){return MEALS.reduce((a,[m])=>{l.meals[m].forEach(it=>{if(!it.eaten)return;const n=itemNut(it);a.k+=n.k;a.p+=n.p;a.f+=n.f;a.cb+=n.cb});return a},{k:0,p:0,f:0,cb:0})}
 function renderDiary(){
   if(!plan){$("#meals-box").innerHTML='<div class="empty-note">还没有生成计划，请先到「计划」页填写身体档案。</div>';$("#day-bars").innerHTML="";$("#water-tgt").textContent="";return}
   $("#date-tag").textContent=todayKey();
@@ -657,8 +728,9 @@ function renderDiary(){
       <div class="macro-row"><span class="lb">脂肪</span><div class="bar"><i style="width:${Math.min(n.f/tgt.f*100,100)}%;background:${barColor(n.f,tgt.f)}"></i></div><span class="num"><b>${round(n.f)}</b>/${tgt.f}g</span></div>
       <div class="macro-row"><span class="lb">碳水</span><div class="bar"><i style="width:${Math.min(n.cb/tgt.c*100,100)}%;background:${barColor(n.cb,tgt.c)}"></i></div><span class="num"><b>${round(n.cb)}</b>/${tgt.c}g</span></div>
       <div style="display:flex;gap:8px;margin-top:8px">
-        <button class="btn small" style="flex:2" onclick="openPick('${k}')">➕ ${k==="snack"?"添加加餐食物":"添加食物"}（可搜索）</button>
-        <button class="btn small ghost" style="flex:1" onclick="openRef()">💡 参考</button>
+        <button class="btn small" style="flex:1.3" onclick="openPick('${k}')">➕ 添加食物</button>
+        <button class="btn small" style="flex:1.2;background:var(--blue)" onclick="openMix('${k}')">🎨 自选搭配</button>
+        <button class="btn small ghost" style="flex:0.9" onclick="openRef()">💡 参考</button>
       </div>
       ${eatAllBtn||uneatAllBtn?`<div style="display:flex;gap:8px;margin-top:8px">${eatAllBtn}${uneatAllBtn}</div>`:""}
     </div>`;
@@ -698,7 +770,9 @@ function openFridge(){
   $("#md-pick").classList.add("on");
 }
 function pickClick(name){
-  if(pickMode==="fridge"){addToFridge(name)}else{openPortion(name)}
+  if(pickMode==="fridge"){addToFridge(name)}
+  else if(pickMode==="mix"){if(!mixList.includes(name))mixList.push(name);renderMixStrip();toast(name+" 已加入搭配 🎨")}
+  else{openPortion(name)}
 }
 /* ---- 我的食材清单 ---- */
 let myFridge=[];
@@ -1179,6 +1253,118 @@ function fillCook(meal){
   fillMealWith(meal,items,"md-cook");
 }
 
+/* ============ 自由搭配：选食材 → 自动算克重 + 合理性检查 ============ */
+function openMix(meal){
+  if(!plan||!profile){toast("请先生成计划");return}
+  closeModal("md-mix"); // 从结果页重选时先关掉结果弹窗，避免遮挡
+  mixMeal=meal;mixList=[];
+  pickMode="mix";pickMeal=meal;
+  $("#pick-title").textContent="🎨 自选搭配 · "+MEALS.find(x=>x[0]===meal)[1];
+  $("#pick-search").value="";pickCat="all";
+  renderTabs();renderPickList();renderMixStrip();
+  $("#md-pick").classList.add("on");
+}
+function renderMixStrip(){
+  const el=$("#mix-strip");
+  if(pickMode!=="mix"){el.style.display="none";return}
+  el.style.display="";
+  el.innerHTML=mixList.length
+    ?`<div style="margin-bottom:8px">${mixList.map((n,i)=>`<span class="fridge-chip">${n}<button onclick="mixRm(${i})">✕</button></span>`).join("")}</div><button class="btn" style="padding:10px" onclick="doMix()">🧮 就选这些，帮我算克重（${mixList.length} 样）</button>`
+    :`<div class="empty-note" style="margin-bottom:0">🎨 自由搭配模式：想吃什么就点什么（可多选，比如 蔬菜 + 糙米饭 + 鸡胸肉），选完我来按你的目标算出每样该吃多少克，并检查搭配是否合理。</div>`;
+}
+function mixRm(i){mixList.splice(i,1);renderMixStrip()}
+function doMix(){
+  if(!plan||!profile){toast("请先生成计划");return}
+  if(!mixList.length){toast("先选几样食材再计算");return}
+  mixResults=mixCalc();
+  if(!mixResults.items.length){toast("这几样凑不出有效克重，换几样试试");return}
+  closeModal("md-pick");
+  $("#mix-title").textContent="🎨 "+MEALS.find(x=>x[0]===mixMeal)[1]+" · 搭配结果";
+  $("#mix-body").innerHTML=mixResults.html;
+  $("#md-mix").classList.add("on");
+}
+function fillMix(){
+  if(!mixResults||!mixResults.items.length)return;
+  fillMealWith(mixMeal,mixResults.items,"md-mix");
+}
+function mixCalc(){
+  const k=mixMeal,label=MEALS.find(x=>x[0]===k)[1];
+  const tgt={p:plan.p*MEALRATIO[k],f:plan.f*MEALRATIO[k],c:plan.c*MEALRATIO[k],k:plan.target*MEALRATIO[k]};
+  const foods=mixList.map(foodByName).filter(Boolean);
+  const pick=c=>foods.filter(f=>f.c===c);
+  const prots=pick("protein"),dairys=pick("dairy"),carbs=pick("carb"),fruits=pick("fruit"),vegs=pick("veg"),fats=pick("fat"),sauces=pick("sauce"),snacks=pick("snack");
+  const pAll=prots.concat(dairys),cAll=carbs.concat(fruits);
+  const need={p:tgt.p,f:tgt.f,c:tgt.c};
+  const items=[];
+  const pmax=n=>PMAX[n]||(n.includes("鸡蛋")?110:250);
+  function put(f,g,minG){
+    g=Math.round(g/5)*5;
+    if(minG&&g<minG)g=minG;
+    if(g<5)return;
+    const n=perNut(f,g);
+    need.p-=n.p;need.f-=n.f;need.c-=n.c;
+    items.push({n:f.n,g});
+  }
+  // 蛋白质：蛋白密度最高的当主料覆盖 60%，其余均摊剩下的
+  const pSorted=pAll.slice().sort((a,b)=>b.p-a.p);
+  if(pSorted.length){
+    put(pSorted[0],Math.min(tgt.p*0.6/pSorted[0].p*100,pmax(pSorted[0].n)),30);
+    const rest=pSorted.slice(1);
+    if(rest.length)rest.forEach(f=>put(f,Math.min(Math.max(need.p,0)/rest.length/f.p*100,pmax(f.n)),30));
+  }
+  // 碳水：主食优先覆盖 75%，水果当补充
+  const cSorted=cAll.slice().sort((a,b)=>b.cb-a.cb);
+  if(cSorted.length){
+    put(cSorted[0],Math.min(tgt.c*0.75/cSorted[0].cb*100,cSorted[0].c==="fruit"?250:350),40);
+    const rest=cSorted.slice(1);
+    if(rest.length)rest.forEach(f=>put(f,Math.min(Math.max(need.c,0)/rest.length/f.cb*100,f.c==="fruit"?200:300),40));
+  }
+  // 蔬菜固定一份 120g
+  vegs.forEach(f=>put(f,120,80));
+  // 脂肪类补缺口
+  if(fats.length){const f0=fats[0];put(f0,Math.min(Math.max(need.f,3)/Math.max(f0.f,1)*100,PMAX[f0.n]||25),0)}
+  // 酱料按建议用量、零食按常见份
+  sauces.forEach(s=>put(s,sauceG(s.n)));
+  snacks.forEach(f=>put(f,80,0));
+  const tot=items.reduce((a,it)=>{const n=perNut(foodByName(it.n),it.g);a.k+=n.k;a.p+=n.p;a.f+=n.f;a.c+=n.c;return a},{k:0,p:0,f:0,c:0});
+  /* ---- 合理性检查 ---- */
+  const tips=[];
+  if(!pAll.length)tips.push(["⚠️","<b>缺蛋白质</b>：这一餐没有蛋白质来源。建议加上一样——鸡蛋（1个≈7g蛋白）/ 鸡胸肉 / 虾仁 / 豆腐 / 希腊酸奶。蛋白质是每一餐的底盘，光吃蔬菜+主食很快会饿。"]);
+  if(!cAll.length){
+    const rice=foodByName("糙米饭")||foodByName("米饭(蒸)");
+    const g=rice?Math.ceil(need.c/(rice.cb/100)):Math.ceil(need.c/26*100);
+    tips.push(["⚠️","<b>缺主食</b>：蔬菜+蛋白质的组合容易饿、下午训练没劲。建议补约 <b>"+g+"g "+(rice?rice.n:"糙米饭/杂粮饭")+"</b>（或碳水量差不多的红薯 / 燕麦 / 玉米）。点「🔄 重选食材」把它加进来，我再帮你重算。"]);
+  }
+  if((k==="lunch"||k==="dinner")&&!vegs.length)tips.push(["🥬","<b>建议配一份蔬菜</b>（100–150g，白灼或少油炒）：饱腹感和膳食纤维主要靠它，量大也不怕胖。"]);
+  if(need.p>10)tips.push(["➕","蛋白还差约 <b>"+Math.round(need.p)+"g</b>：可以补 1 个鸡蛋（+7g）或 1 杯希腊酸奶（+10g）。"]);
+  else if(tot.p>tgt.p*1.18&&pAll.length){
+    const big=items.filter(it=>pAll.some(f=>f.n===it.n)).map(it=>({it,f:foodByName(it.n)})).sort((a,b)=>b.f.p*b.it.g-a.f.p*a.it.g)[0];
+    const cut=(tot.p-tgt.p)/big.f.p*100;
+    const ng=Math.max(30,Math.round((big.it.g-cut)/5)*5);
+    if(ng<big.it.g)tips.push(["✂️","蛋白超了约 <b>"+Math.round(tot.p-tgt.p)+"g</b>：建议把「"+big.f.n+"」从 "+big.it.g+"g 减到 <b>"+ng+"g</b> 左右。"]);
+  }
+  if(tot.k>tgt.k*1.12){
+    const big=items.map(it=>({it,n:perNut(foodByName(it.n),it.g)})).sort((a,b)=>b.n.k-a.n.k)[0];
+    tips.push(["🔥","这餐约 <b>"+Math.round(tot.k)+"kcal</b>，超出本餐目标 "+Math.round(tot.k-tgt.k)+"kcal：最大的热量来源是「"+foodByName(big.it.n).n+"」（"+Math.round(big.n.k)+"kcal），可以去掉它或减一半。"]);
+  }
+  if((k==="lunch"||k==="dinner")&&vegs.length&&!sauces.length)tips.push(["🥣","吃沙拉记得配低卡酱：<b>零卡油醋汁 20g 只有约 5kcal</b>，换成蛋黄酱同量是 136kcal。把酱也加进自选里，克重会自动算好并计入热量。"]);
+  if(!tips.length)tips.push(["✅","搭配结构很合理：蛋白质、碳水、蔬菜都齐了，克数已按你的餐次目标配好。"]);
+  const rows=items.map(it=>{
+    const f=foodByName(it.n);const n=perNut(f,it.g);const isS=f.c==="sauce";
+    return `<div class="ref-item"><span>${isS?"🥣 ":""}${it.n}</span><span class="ri-g"><b>${fmtAmount(it.n,it.g)}</b> · ${Math.round(n.k)}kcal · 蛋白${round(n.p,1)}/脂${round(n.f,1)}/碳${round(n.c,1)}</span></div>`;
+  }).join("");
+  const html=`<div class="hint" style="margin:0 0 8px">本餐目标：蛋白 ${Math.round(tgt.p)} · 脂肪 ${Math.round(tgt.f)} · 碳水 ${Math.round(tgt.c)}g · ${Math.round(tgt.k)}kcal</div>
+  ${rows||'<div class="empty-note">这几样凑不出有效克重，换几样试试</div>'}
+  <div class="hint" style="margin-top:8px">合计：蛋白 <b>${Math.round(tot.p)}</b>g · 脂肪 <b>${Math.round(tot.f)}</b>g · 碳水 <b>${Math.round(tot.c)}</b>g · <b>${Math.round(tot.k)}</b>kcal</div>
+  ${tips.map(([i,x])=>`<div class="tip"><span class="ico">${i}</span><div>${x}</div></div>`).join("")}
+  <div style="display:flex;gap:8px;margin-top:12px">
+    <button class="btn" style="flex:2" onclick="fillMix()">✅ 按这个克重填入${label}</button>
+    <button class="btn ghost" style="flex:1" onclick="openMix(mixMeal)">🔄 重选食材</button>
+  </div>
+  <p class="hint">💡 克重逻辑：蛋白密度最高的食材先覆盖本餐蛋白目标的 60%，其余均摊；主食覆盖碳水目标的 75%；蔬菜固定 120g；酱料按建议用量计入。填入餐盘后可继续改克数微调。</p>`;
+  return {items,html};
+}
+
 /* ============ 同类替换 ============ */
 let swapCtx=null;
 function openSwap(meal,idx){
@@ -1206,6 +1392,118 @@ function doSwap(name){
   log.meals[meal][idx].n=name;
   saveLog();closeModal("md-swap");renderDiary();
   toast("已替换为 "+name+" ✅ 克数保持不变");
+}
+
+/* ============ 打卡日历 + 体重曲线 ============ */
+function dayMapAll(){
+  const map={};
+  for(const d in dayHist)map[d]=dayHist[d];
+  const t=dayTotalsOf(log);
+  if(t.k>0||log.water>0)map[todayKey()]={k:round(t.k),p:round(t.p),f:round(t.f),cb:round(t.cb),water:log.water||0};
+  return map;
+}
+function dateKeyOf(y,m,d){return y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0")}
+function streakOf(map){
+  const has=d=>{const v=map[dateKeyOf(d.getFullYear(),d.getMonth(),d.getDate())];return !!(v&&v.k>0)};
+  let n=0;const cur=new Date();
+  if(!has(cur))cur.setDate(cur.getDate()-1);
+  for(let i=0;i<400&&has(cur);i++){n++;cur.setDate(cur.getDate()-1)}
+  return n;
+}
+function renderCal(){
+  if(!calY){const d=new Date();calY=d.getFullYear();calM=d.getMonth()}
+  const map=dayMapAll();
+  const tk=todayKey();
+  const days=new Date(calY,calM+1,0).getDate();
+  // 本月统计
+  let mOk=0,mOver=0;
+  for(let d=1;d<=days;d++){
+    const v=map[dateKeyOf(calY,calM,d)];
+    if(!v)continue;
+    if(!plan){mOk++;continue}
+    if(v.k>plan.target*1.08)mOver++;else if(v.k>=plan.target*0.5)mOk++;
+  }
+  $("#cal-stat").textContent="连续打卡 "+streakOf(map)+" 天 · 本月达标 "+mOk+(mOver?" / 超标 "+mOver:"");
+  $("#cal-month").textContent=calY+"年"+(calM+1)+"月";
+  const off=(new Date(calY,calM,1).getDay()+6)%7; // 周一开头
+  let html="";
+  for(let i=0;i<off;i++)html+='<div class="cal-day blank"></div>';
+  for(let d=1;d<=days;d++){
+    const key=dateKeyOf(calY,calM,d);
+    const v=map[key];
+    let cls="cal-day";
+    if(v){
+      if(!plan)cls+=" st-ok";
+      else if(v.k>plan.target*1.08)cls+=" st-over";
+      else if(v.k<plan.target*0.5)cls+=" st-half";
+      else cls+=" st-ok";
+    }
+    if(key===tk)cls+=" today";
+    if(selDate===key)cls+=" sel";
+    html+=`<button class="${cls}" onclick="calClick('${key}')">${d}${weights[key]?`<span class="wt">⚖${weights[key]}</span>`:""}</button>`;
+  }
+  $("#cal-grid").innerHTML=html;
+}
+function calClick(key){
+  selDate=key;renderCal();
+  const map=dayMapAll();
+  const v=map[key],w=weights[key];
+  const el=$("#cal-detail");el.style.display="";
+  if(!v&&!w){el.innerHTML=`<h2>📅 ${key}</h2><div class="hint" style="margin-top:8px">这一天没有记录。</div>`;return}
+  const dow=["周日","周一","周二","周三","周四","周五","周六"][new Date(key+"T00:00:00").getDay()];
+  let html=`<h2>📅 ${key} ${dow}</h2>`;
+  if(v){
+    const st=plan?(v.k>plan.target*1.08?'<span style="color:var(--red)">吃超了</span>':v.k<plan.target*0.5?'<span style="color:var(--orange)">吃得偏少</span>':'<span style="color:var(--green)">达标 ✅</span>'):"";
+    html+=`<div class="sum-grid" style="margin-top:10px">
+      <div class="sum-item hero"><div class="v">${round(v.k)}<span style="font-size:13px"> kcal</span></div><div class="l">已吃热量${plan?("（目标 "+plan.target+"，"+Math.round(v.k/plan.target*100)+"%）"):""} ${st}</div></div>
+      <div class="sum-item"><div class="v" style="color:var(--red)">${round(v.p)}g</div><div class="l">蛋白质</div></div>
+      <div class="sum-item"><div class="v" style="color:var(--orange)">${round(v.f)}g</div><div class="l">脂肪</div></div>
+      <div class="sum-item"><div class="v" style="color:var(--blue)">${round(v.cb)}g</div><div class="l">碳水</div></div>
+      <div class="sum-item"><div class="v">${v.water||0}<span style="font-size:11px">ml</span></div><div class="l">饮水</div></div>
+    </div>`;
+  }
+  if(w)html+=`<div class="pill-row"><div class="pill">⚖️ 当日体重 <b>${w} kg</b></div></div>`;
+  if(key===todayKey())html+=`<button class="btn small" style="margin-top:10px" onclick="goto('page-diary')">→ 去填今天的餐盘</button>`;
+  el.innerHTML=html;
+}
+$("#cal-prev").onclick=()=>{calM--;if(calM<0){calM=11;calY--}selDate=null;renderCal();$("#cal-detail").style.display="none"};
+$("#cal-next").onclick=()=>{calM++;if(calM>11){calM=0;calY++}selDate=null;renderCal();$("#cal-detail").style.display="none"};
+$("#btn-wt").onclick=()=>{
+  const v=parseFloat($("#wt-input").value);
+  if(!v||v<25||v>300){toast("请输入有效体重（25–300kg）");return}
+  weights[todayKey()]=round(v,1);
+  const s=store();s.weights=weights;save(s);
+  $("#wt-input").value="";
+  renderWeight();renderCal();
+  toast("体重已记录 ⚖️");
+};
+function renderWeight(){
+  const ds=Object.keys(weights).sort();
+  if(ds.length){
+    const last=weights[ds[ds.length-1]],first=weights[ds[0]],d=round(last-first,1);
+    $("#wt-stats").innerHTML=`
+      <div class="pill">最新：<b>${last}kg</b>（${ds[ds.length-1].slice(5)}）</div>
+      <div class="pill">累计：<b style="color:${d<=0?"var(--green)":"var(--orange)"}">${d>0?"+":""}${d}kg</b> · 共 ${ds.length} 次记录</div>`;
+  }else $("#wt-stats").innerHTML='<div class="hint">记录 2 次以上自动生成曲线。</div>';
+  const el=$("#wt-chart");
+  if(ds.length<2){el.innerHTML="";return}
+  const pts=ds.slice(-30);
+  const W=560,H=210,PL=44,PR=16,PT=18,PB=28;
+  const ws=pts.map(d=>weights[d]);
+  let mn=Math.min(...ws),mx=Math.max(...ws);
+  if(mx-mn<1){mn-=0.5;mx+=0.5}
+  const pad=(mx-mn)*0.18;mn-=pad;mx+=pad;
+  const X=i=>PL+i*(W-PL-PR)/(pts.length-1);
+  const Y=v=>PT+(mx-v)/(mx-mn)*(H-PT-PB);
+  const line=pts.map((d,i)=>X(i).toFixed(1)+","+Y(weights[d]).toFixed(1)).join(" ");
+  let grid="";
+  for(let i=0;i<=2;i++){
+    const v=mn+(mx-mn)*i/2,y=Y(v).toFixed(1);
+    grid+=`<line x1="${PL}" y1="${y}" x2="${W-PR}" y2="${y}" stroke="#e3e9e4" stroke-width="1"/><text x="${PL-6}" y="${y+4}" font-size="10" fill="#6b7a70" text-anchor="end">${round(v,1)}</text>`;
+  }
+  const xl=i=>`<text x="${X(i).toFixed(1)}" y="${H-8}" font-size="10" fill="#6b7a70" text-anchor="middle">${pts[i].slice(5)}</text>`;
+  const dots=pts.map((d,i)=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(weights[d]).toFixed(1)}" r="3.5" fill="#2e9e6b"><title>${d} · ${weights[d]}kg</title></circle>`).join("");
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;display:block"><polyline points="${line}" fill="none" stroke="#2e9e6b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${grid}${dots}${xl(0)}${pts.length>2?xl(Math.floor(pts.length/2)):""}${xl(pts.length-1)}</svg>`;
 }
 
 /* ============ 原理页 ============ */
