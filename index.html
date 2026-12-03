@@ -161,6 +161,11 @@ nav button.on{color:var(--green);font-weight:600}
 .tpl-chip.from{opacity:.75}
 .tpl-chip button{border:0;background:none;color:inherit;cursor:pointer;font-size:12px;padding:0}
 .edit-banner{background:#fff7e8;border:1px solid #f0d9a8;border-radius:var(--r);padding:12px 14px;margin-bottom:12px}
+/* 自定义食物管理列表 */
+.cf-item{display:flex;align-items:center;justify-content:space-between;padding:7px 2px;border-bottom:1px dashed var(--line)}
+.cf-item:last-child{border-bottom:0}
+.cf-n{font-weight:600;font-size:13px}
+.cf-n .hint{display:block;font-weight:400;font-size:11px}
 .cook-card{background:#fafbfa;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:13px;line-height:1.6}
 .cook-card .cc-t{font-weight:700;margin-bottom:4px}
 .cook-card .cc-v{color:var(--sub)}
@@ -350,7 +355,7 @@ input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
       <div id="pick-list"></div>
       <div id="pick-custom">
         <div class="card" style="margin-top:14px;box-shadow:none;border:1.5px dashed var(--line)">
-          <h2 style="font-size:14px">🧾 找不到？添加自定义食物（看配料表录入）</h2>
+          <h2 style="font-size:14px" id="cf-form-title">🧾 找不到？添加自定义食物（看配料表录入）</h2>
           <div class="grid2">
             <div class="field"><label>名称</label><input id="cf-name" placeholder="如：我妈的红烧肉"></div>
             <div class="field"><label>分类</label><select id="cf-cat">
@@ -360,7 +365,7 @@ input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
             </select></div>
           </div>
           <div class="grid3">
-            <div class="field"><label>热量 kcal</label><input type="number" id="cf-k" placeholder="每100g"></div>
+            <div class="field"><label style="display:flex;justify-content:space-between;align-items:center;gap:6px">热量（每100g）<select id="cf-k-unit" onchange="cfUnitChange()" style="border:1px solid var(--line);border-radius:8px;padding:2px 6px;font-size:12px;background:#fff;font-family:inherit"><option value="kcal">kcal</option><option value="kJ">kJ</option></select></label><input type="number" id="cf-k" placeholder="如：165"><div id="cf-k-hint" class="hint" style="display:none;margin-top:3px;color:var(--blue)"></div></div>
             <div class="field"><label>蛋白质 g</label><input type="number" id="cf-p" step="0.1"></div>
             <div class="field"><label>脂肪 g</label><input type="number" id="cf-f" step="0.1"></div>
           </div>
@@ -369,6 +374,7 @@ input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
             <div class="field"><label>钠 mg（每100g，选填）</label><input type="number" id="cf-na" step="1"></div>
           </div>
           <button class="btn small" id="btn-add-custom">保存并使用</button>
+          <div id="cf-list" style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px"></div>
           <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
             <b style="font-size:13px">📷 拍营养成分表自动识别</b>
             <p class="hint" style="margin:4px 0 8px">对着包装上的「营养成分表」拍照上传，自动填入下方数值（识别后请核对，可修改）。识别引擎已内置在网站中，首次加载约需几秒。</p>
@@ -824,7 +830,7 @@ function openPick(meal){
   $("#pick-title").textContent="添加到"+MEALS.find(x=>x[0]===meal)[1];
   $("#pick-search").value="";pickCat="all";
   $("#pick-custom").style.display="";
-  renderTabs();renderPickList();
+  renderTabs();renderPickList();renderCfList();
   $("#md-pick").classList.add("on");
 }
 function openFridge(){
@@ -832,7 +838,7 @@ function openFridge(){
   $("#pick-title").textContent="添加到我的食材 🧺";
   $("#pick-search").value="";pickCat="all";
   $("#pick-custom").style.display="";
-  renderTabs();renderPickList();
+  renderTabs();renderPickList();renderCfList();
   $("#md-pick").classList.add("on");
 }
 function pickClick(name){
@@ -886,10 +892,11 @@ function renderPickList(){
   const common={"鸡蛋(全蛋)":"1个约55g","香蕉":"1根约120g","红薯":"1个约200g","玉米(鲜)":"1根约200g","米饭(蒸)":"1碗约150g","纯牛奶":"1盒250ml=250g","苹果":"1个约200g"};
   $("#pick-list").innerHTML=list.length?list.map((f,i)=>{
     const gi={1:"低GI",2:"中GI",3:"高GI"}[f.g]||"";
+    const isCustom=(f.t||[]).includes("自定义");
     return `<div class="pick-item" onclick="pickClick('${f.n.replace(/'/g,"")}')">
-      <div class="pk-main"><div class="pk-name">${f.n}</div>
+      <div class="pk-main"><div class="pk-name">${f.n}${isCustom?'<span class="chip" style="color:var(--blue)">自定义</span>':""}</div>
       <div class="pk-tags"><span class="chip" style="color:${CATCOL[f.c]}">${CATS[f.c]}</span>${gi?`<span class="chip">${gi}</span>`:""}${(f.t||[]).map(t=>`<span class="chip">${t}</span>`).join("")}${f.na?`<span class="chip" style="color:${f.na>600?"var(--red)":"inherit"}">钠 ${f.na}mg</span>`:""}${common[f.n]?`<span class="chip">💡${common[f.n]}</span>`:""}</div></div>
-      <div class="pk-kcal"><b>${f.k}</b><span>kcal/100g</span></div></div>`;
+      <div class="pk-kcal"><b>${f.k}</b><span>kcal/100g</span></div>${isCustom?`<button class="icon-btn" title="编辑这条自定义食物" onclick="event.stopPropagation();editCustom('${f.n.replace(/'/g,"")}')">✏️</button>`:""}</div>`;
   }).join(""):`<div class="empty-note" style="margin-top:10px">没有搜到「${q}」，可以用页面底部的自定义表单自己录入营养标签。</div>`;
 }
 $("#pick-search").addEventListener("input",renderPickList);
@@ -924,17 +931,84 @@ function confirmAdd(){
 }
 
 /* ============ 自定义食物 ============ */
-$("#btn-add-custom").onclick=()=>{
-  const n=$("#cf-name").value.trim(),k=parseFloat($("#cf-k").value);
-  if(!n||!k){toast("至少填写名称和热量");return}
-  const f={n,c:$("#cf-cat").value,k,p:parseFloat($("#cf-p").value)||0,f:parseFloat($("#cf-f").value)||0,cb:parseFloat($("#cf-c").value)||0,na:parseFloat($("#cf-na").value)||undefined,g:1,t:["自定义"],d:"自定义录入"};
-  if(foodByName(n)){toast("食物库里已有同名食物");return}
-  customFoods.push(f);
-  const s=store();s.customFoods=customFoods;save(s);
+const KJ_PER_KCAL=4.184;
+let editCustomIdx=-1;
+function cfUnitChange(){
+  const unit=$("#cf-k-unit").value,v=parseFloat($("#cf-k").value),hint=$("#cf-k-hint");
+  if(unit==="kJ"&&v>0){hint.style.display="";hint.textContent="≈ "+round(v/KJ_PER_KCAL,1)+" kcal（保存后网站统一按 kcal 计算）"}
+  else hint.style.display="none";
+}
+$("#cf-k").addEventListener("input",cfUnitChange);
+function resetCustomForm(){
+  editCustomIdx=-1;
   ["#cf-name","#cf-k","#cf-p","#cf-f","#cf-c","#cf-na"].forEach(x=>$(x).value="");
-  pickCat="all";$("#pick-search").value=n;renderTabs();renderPickList();
-  if(pickMode==="fridge")addToFridge(n);
-  toast("已加入食物库 ✅");
+  $("#cf-k-unit").value="kcal";cfUnitChange();
+  $("#btn-add-custom").textContent="保存并使用";
+  $("#cf-form-title").textContent="🧾 找不到？添加自定义食物（看配料表录入）";
+  renderCfList();
+}
+function editCustom(name){
+  const idx=customFoods.findIndex(f=>f.n===name);
+  if(idx<0)return;
+  editCustomIdx=idx;
+  const f=customFoods[idx];
+  $("#cf-name").value=f.n;$("#cf-cat").value=f.c;
+  $("#cf-k-unit").value="kcal";
+  $("#cf-k").value=f.k;$("#cf-p").value=f.p||"";$("#cf-f").value=f.f||"";$("#cf-c").value=f.cb||"";$("#cf-na").value=f.na||"";
+  cfUnitChange();
+  $("#btn-add-custom").textContent="💾 保存修改";
+  $("#cf-form-title").textContent="✏️ 编辑自定义食物："+f.n;
+  $("#pick-custom").scrollIntoView({behavior:"smooth",block:"nearest"});
+  toast("已载入「"+f.n+"」，改完点「保存修改」");
+}
+function delCustom(name){
+  const idx=customFoods.findIndex(f=>f.n===name);
+  if(idx<0)return;
+  if(!confirm("删除自定义食物「"+name+"」？\n已填进餐盘的记录不会被删除，只是不再计入营养。"))return;
+  customFoods.splice(idx,1);
+  const s=store();s.customFoods=customFoods;save(s);
+  if(editCustomIdx>=0)resetCustomForm();
+  renderPickList();renderCfList();
+  toast("已删除 🗑️");
+}
+function renderCfList(){
+  const el=$("#cf-list");
+  if(!el)return;
+  if(!customFoods.length){el.innerHTML='<div class="hint" style="padding-top:6px">还没有自定义食物。录过的会出现在这里，可随时 ✏️ 编辑 / 🗑️ 删除。</div>';return}
+  el.innerHTML=`<b style="font-size:13px">📚 我录入的食物（${customFoods.length}）</b>`+customFoods.map(f=>`<div class="cf-item"><span class="cf-n">${f.n}<span class="hint">${f.k}kcal/100g${f.na?" · 钠"+f.na+"mg":""}</span></span><span><button class="icon-btn" title="编辑" onclick="editCustom('${f.n.replace(/'/g,"")}')">✏️</button><button class="icon-btn" title="删除" onclick="delCustom('${f.n.replace(/'/g,"")}')">🗑️</button></span></div>`).join("");
+}
+$("#btn-add-custom").onclick=()=>{
+  const n=$("#cf-name").value.trim();
+  let k=parseFloat($("#cf-k").value);
+  if(!n||isNaN(k)){toast("至少填写名称和热量");return}
+  const unit=$("#cf-k-unit").value;
+  if(unit==="kJ")k=round(k/KJ_PER_KCAL,1); // kJ → kcal 统一存储
+  const f={n,c:$("#cf-cat").value,k,p:parseFloat($("#cf-p").value)||0,f:parseFloat($("#cf-f").value)||0,cb:parseFloat($("#cf-c").value)||0,na:parseFloat($("#cf-na").value)||undefined,g:1,t:["自定义"],d:"自定义录入"};
+  if(editCustomIdx>=0){
+    // 编辑模式：重名校验排除自身
+    if(FOODS.some(x=>x.n===n)||customFoods.some((x,i)=>i!==editCustomIdx&&x.n===n)){toast("食物库里已有同名食物，换个名字");return}
+    const oldN=customFoods[editCustomIdx].n;
+    customFoods[editCustomIdx]=f;
+    // 餐盘/模板/食材清单里的旧名字同步更新
+    if(oldN!==n){
+      MEALS.forEach(([m])=>log.meals[m].forEach(it=>{if(it.n===oldN)it.n=n}));
+      templates.forEach(t=>t.items.forEach(it=>{if(it.n===oldN)it.n=n}));
+      if(myFridge.includes(oldN))myFridge=myFridge.map(x=>x===oldN?n:x);
+      const s=store();s.customFoods=customFoods;s.templates=templates;s.myFridge=myFridge;saveLog();save(s);
+    }else{const s=store();s.customFoods=customFoods;save(s)}
+    resetCustomForm();renderPickList();renderDiary();
+    toast("已更新「"+n+"」✅");
+  }else{
+    if(foodByName(n)){toast("食物库里已有同名食物，如要修改请点列表里的 ✏️");return}
+    customFoods.push(f);
+    const s=store();s.customFoods=customFoods;save(s);
+    ["#cf-name","#cf-k","#cf-p","#cf-f","#cf-c","#cf-na"].forEach(x=>$(x).value="");
+    $("#cf-k-unit").value="kcal";cfUnitChange();
+    pickCat="all";$("#pick-search").value=n;renderTabs();renderPickList();
+    if(pickMode==="fridge")addToFridge(n);
+    renderCfList();
+    toast("已加入食物库 ✅");
+  }
 };
 
 /* ============ 拍照识别营养成分表 ============ */
@@ -1327,7 +1401,7 @@ function openMix(meal){
   pickMode="mix";pickMeal=meal;
   $("#pick-title").textContent="🎨 自选搭配 · "+MEALS.find(x=>x[0]===meal)[1];
   $("#pick-search").value="";pickCat="all";
-  renderTabs();renderPickList();renderMixStrip();
+  renderTabs();renderPickList();renderMixStrip();renderCfList();
   $("#md-pick").classList.add("on");
 }
 function renderMixStrip(){
