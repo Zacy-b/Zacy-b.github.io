@@ -153,6 +153,14 @@ nav button.on{color:var(--green);font-weight:600}
 .ref-item .ri-g{color:var(--sub);font-size:13px;flex-shrink:0}
 .fridge-chip{display:inline-flex;align-items:center;gap:5px;background:var(--green-l);color:var(--green);border-radius:16px;padding:5px 10px;font-size:13px;margin:0 6px 6px 0;font-weight:600}
 .fridge-chip button{border:0;background:none;color:var(--green);cursor:pointer;font-size:13px;padding:0}
+/* 搭配模板 */
+.tpl-row{margin-top:10px;font-size:12px;line-height:1.4}
+.tpl-lb{color:var(--sub);font-weight:600}
+.tpl-chip{display:inline-flex;align-items:center;gap:5px;background:#eef4fb;color:var(--blue);border:1px solid #cfe2f7;border-radius:16px;padding:4px 10px;font-size:12px;margin:4px 6px 0 0;font-weight:600;cursor:pointer}
+.tpl-chip.mine{background:var(--green-l);color:var(--green);border-color:#bfe5d0}
+.tpl-chip.from{opacity:.75}
+.tpl-chip button{border:0;background:none;color:inherit;cursor:pointer;font-size:12px;padding:0}
+.edit-banner{background:#fff7e8;border:1px solid #f0d9a8;border-radius:var(--r);padding:12px 14px;margin-bottom:12px}
 .cook-card{background:#fafbfa;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:13px;line-height:1.6}
 .cook-card .cc-t{font-weight:700;margin-bottom:4px}
 .cook-card .cc-v{color:var(--sub)}
@@ -256,6 +264,7 @@ input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
         <button class="btn small ghost" id="btn-clear">清空重填</button>
       </div>
     </div>
+    <div id="edit-banner"></div>
     <div class="card">
       <h2>💧 饮水打卡 <span class="tag" id="water-tgt"></span></h2>
       <div class="water-row">
@@ -480,7 +489,7 @@ $("#gate-code").addEventListener("keydown",e=>{if(e.key==="Enter")tryActivate()}
 function openMemo(){$("#md-memo").classList.add("on")}
 function exportMemo(){
   const s=store();
-  const data=JSON.stringify({profile:s.profile||null,plan:s.plan||null,log:s.log||null,myFridge:s.myFridge||[],customFoods:s.customFoods||[],license:s.license||null,dayHist:s.dayHist||{},weights:s.weights||{}});
+  const data=JSON.stringify({profile:s.profile||null,plan:s.plan||null,log:s.log||null,myFridge:s.myFridge||[],customFoods:s.customFoods||[],license:s.license||null,dayHist:s.dayHist||{},weights:s.weights||{},templates:s.templates||[]});
   return "HSGMEMO1."+btoa(unescape(encodeURIComponent(data)));
 }
 function importMemo(txt){
@@ -497,6 +506,7 @@ function importMemo(txt){
     if(o.customFoods)s.customFoods=o.customFoods;
     if(o.dayHist)s.dayHist=o.dayHist;
     if(o.weights)s.weights=o.weights;
+    if(o.templates)s.templates=o.templates;
     if(o.license)s.license=o.license;
     save(s);
     return true;
@@ -522,7 +532,7 @@ let log={date:"",meals:{breakfast:[],lunch:[],dinner:[],snack:[]},water:0};
 const MEALS=[["breakfast","早餐"],["lunch","午餐"],["dinner","晚餐"],["snack","加餐/小食"]];
 const MEALRATIO={breakfast:.25,lunch:.35,dinner:.30,snack:.10};
 let customFoods=[];
-let weights={},dayHist={},mixMeal=null,mixList=[],mixResults=null,selDate=null,calY=null,calM=null;
+let weights={},dayHist={},mixMeal=null,mixList=[],mixResults=null,selDate=null,calY=null,calM=null,templates=[];
 
 function allFoods(){return FOODS.concat(customFoods)}
 function foodByName(n){return allFoods().find(f=>f.n===n)}
@@ -648,18 +658,23 @@ $("#btn-copy").onclick=()=>{
 
 /* ============ 今日餐盘 ============ */
 function loadLog(){
-  const s=store();customFoods=s.customFoods||[];myFridge=s.myFridge||[];weights=s.weights||{};dayHist=s.dayHist||{};renderFridge();
+  const s=store();customFoods=s.customFoods||[];myFridge=s.myFridge||[];weights=s.weights||{};dayHist=s.dayHist||{};templates=s.templates||[];renderFridge();
   if(s.profile&&s.plan){profile=s.profile;plan=s.plan;renderPlan();$("#f-sex").value=profile.sex;$("#f-age").value=profile.age;$("#f-height").value=profile.height;$("#f-weight").value=profile.weight;if(profile.bf)$("#f-bf").value=profile.bf;$("#f-act").value=profile.act;$("#f-goal").value=profile.goal;}
   const l=s.log;
   if(l&&l.date===todayKey()){log=l}
   else{
-    // 跨天了：把上一天的记录归档进历史，供日历统计
+    // 跨天了：把上一天的记录（含明细）归档进历史，供日历统计和补记编辑
     if(l&&l.date&&l.meals){
-      const t=dayTotalsOf(l);
-      if(t.k>0||l.water>0)dayHist[l.date]={k:round(t.k),p:round(t.p),f:round(t.f),cb:round(t.cb),water:l.water||0};
-      s.dayHist=dayHist;save(s);
+      archiveLog(l);
     }
     log={date:todayKey(),meals:{breakfast:[],lunch:[],dinner:[],snack:[]},water:0};
+  }
+}
+function archiveLog(l){
+  const t=dayTotalsOf(l);
+  if(t.k>0||l.water>0){
+    dayHist[l.date]={meals:JSON.parse(JSON.stringify(l.meals)),water:l.water||0,k:round(t.k),p:round(t.p),f:round(t.f),cb:round(t.cb)};
+    const s=store();s.dayHist=dayHist;save(s);
   }
 }
 function saveLog(){const s=store();s.log=log;s.customFoods=customFoods;save(s)}
@@ -669,7 +684,9 @@ function mealNutPlanned(m){return log.meals[m].reduce((a,it)=>{const n=itemNut(i
 function dayTotalsOf(l){return MEALS.reduce((a,[m])=>{l.meals[m].forEach(it=>{if(!it.eaten)return;const n=itemNut(it);a.k+=n.k;a.p+=n.p;a.f+=n.f;a.cb+=n.cb});return a},{k:0,p:0,f:0,cb:0})}
 function renderDiary(){
   if(!plan){$("#meals-box").innerHTML='<div class="empty-note">还没有生成计划，请先到「计划」页填写身体档案。</div>';$("#day-bars").innerHTML="";$("#water-tgt").textContent="";return}
-  $("#date-tag").textContent=todayKey();
+  $("#date-tag").textContent=log.date+(log.date!==todayKey()?"（补记）":"");
+  // 补记模式提示条
+  $("#edit-banner").innerHTML=log.date!==todayKey()?`<div class="edit-banner"><b>✏️ 补记模式：正在编辑 ${log.date}（非今天）</b><br><span class="hint">这里的修改会存进打卡日历那一天。改完记得点「回到今天」。</span><div style="margin-top:8px"><button class="btn small" onclick="switchDate(todayKey())">↩️ 回到今天</button></div></div>`:"";
   // 汇总
   const day=log.meals?MEALS.reduce((a,[k])=>{const n=mealNut(k);a.k+=n.k;a.p+=n.p;a.f+=n.f;a.cb+=n.cb;return a},{k:0,p:0,f:0,cb:0}):{k:0,p:0,f:0,cb:0};
   const bars=[
@@ -728,10 +745,12 @@ function renderDiary(){
       <div class="macro-row"><span class="lb">脂肪</span><div class="bar"><i style="width:${Math.min(n.f/tgt.f*100,100)}%;background:${barColor(n.f,tgt.f)}"></i></div><span class="num"><b>${round(n.f)}</b>/${tgt.f}g</span></div>
       <div class="macro-row"><span class="lb">碳水</span><div class="bar"><i style="width:${Math.min(n.cb/tgt.c*100,100)}%;background:${barColor(n.cb,tgt.c)}"></i></div><span class="num"><b>${round(n.cb)}</b>/${tgt.c}g</span></div>
       <div style="display:flex;gap:8px;margin-top:8px">
-        <button class="btn small" style="flex:1.3" onclick="openPick('${k}')">➕ 添加食物</button>
-        <button class="btn small" style="flex:1.2;background:var(--blue)" onclick="openMix('${k}')">🎨 自选搭配</button>
-        <button class="btn small ghost" style="flex:0.9" onclick="openRef()">💡 参考</button>
+        <button class="btn small" style="flex:1.2" onclick="openPick('${k}')">➕ 添加食物</button>
+        <button class="btn small" style="flex:1.1;background:var(--blue)" onclick="openMix('${k}')">🎨 自选搭配</button>
+        <button class="btn small ghost" style="flex:0.75" onclick="openRef()">💡 参考</button>
+        <button class="btn small ghost" style="flex:0.85" onclick="saveTemplate('${k}')">💾 收藏</button>
       </div>
+      ${tplChipsHTML(k)}
       ${eatAllBtn||uneatAllBtn?`<div style="display:flex;gap:8px;margin-top:8px">${eatAllBtn}${uneatAllBtn}</div>`:""}
     </div>`;
   }).join("");
@@ -746,7 +765,54 @@ function delItem(m,i){log.meals[m].splice(i,1);saveLog();renderDiary()}
 function toggleEat(m,i){const it=log.meals[m][i];it.eaten=!it.eaten;saveLog();renderDiary()}
 function eatAll(m){log.meals[m].forEach(it=>it.eaten=true);saveLog();renderDiary();toast("已全部计入完成度 ✅")}
 function uneatAll(m){log.meals[m].forEach(it=>it.eaten=false);saveLog();renderDiary()}
-$("#btn-clear").onclick=()=>{if(confirm("清空今天填的所有食物和饮水？")){log={date:todayKey(),meals:{breakfast:[],lunch:[],dinner:[],snack:[]},water:0};saveLog();renderDiary()}};
+$("#btn-clear").onclick=()=>{if(confirm("清空这一餐盘日期的所有食物和饮水？")){log={date:log.date,meals:{breakfast:[],lunch:[],dinner:[],snack:[]},water:0};saveLog();renderDiary()}};
+
+/* ============ 搭配模板：收藏一套搭配，以后一键填入 ============ */
+function tplChipsHTML(k){
+  if(!templates.length)return"";
+  return `<div class="tpl-row"><span class="tpl-lb">📌 我的搭配（点一下整餐填入）：</span>${templates.map((t,i)=>`<span class="tpl-chip${t.meal===k?" mine":" from"}" title="${t.meal===k?"收藏自本餐":"收藏自"+MEALS.find(x=>x[0]===t.meal)[1]}" onclick="applyTemplate(${i},'${k}')">${t.name}<button title="删除模板" onclick="event.stopPropagation();delTemplate(${i})">✕</button></span>`).join("")}</div>`;
+}
+function saveTemplate(meal){
+  const items=log.meals[meal];
+  if(!items.length){toast("这餐还没填食物，先填再收藏");return}
+  const def=MEALS.find(x=>x[0]===meal)[1]+"搭配"+(templates.filter(t=>t.meal===meal).length+1);
+  const name=prompt("给这套搭配起个名字（比如：顶饿午餐）：",def);
+  if(name===null)return;
+  templates.push({name:(name.trim()||def).slice(0,20),meal,items:items.map(x=>({n:x.n,g:x.g})),ts:Date.now()});
+  const s=store();s.templates=templates;save(s);
+  renderDiary();
+  toast("已收藏 📌 以后点「我的搭配」里的名字，整餐一键填入");
+}
+function applyTemplate(i,meal){
+  const t=templates[i];
+  if(!t)return;
+  fillMealWith(meal,t.items,null);
+}
+function delTemplate(i){
+  const t=templates[i];
+  if(!t)return;
+  if(confirm("删除搭配模板「"+t.name+"」？")){templates.splice(i,1);const s=store();s.templates=templates;save(s);renderDiary()}
+}
+
+/* ============ 补记：把餐盘切到任意一天编辑 ============ */
+function switchDate(key){
+  if(key===log.date){goto("page-diary");return}
+  archiveLog(log); // 当前工作日志先归档（含明细）
+  const h=dayHist[key];
+  if(h&&h.meals){
+    // 该日期已有明细 → 恢复出来继续编辑
+    log={date:key,meals:JSON.parse(JSON.stringify(h.meals)),water:h.water||0};
+    delete dayHist[key];
+    const s=store();s.dayHist=dayHist;save(s);
+  }else{
+    log={date:key,meals:{breakfast:[],lunch:[],dinner:[],snack:[]},water:0};
+  }
+  saveLog();
+  selDate=key;
+  goto("page-diary");
+  if(!h||!h.meals)toast("已切换到 "+key+"（空白补记），填完自动存入打卡日历 ✏️");
+  else toast("已打开 "+key+" 的记录，可以继续编辑 ✏️");
+}
 $("#btn-water250").onclick=()=>{log.water+=250;saveLog();renderDiary()};
 $("#btn-water500").onclick=()=>{log.water+=500;saveLog();renderDiary()};
 $("#btn-water-undo").onclick=()=>{log.water=Math.max(0,log.water-250);saveLog();renderDiary()};
@@ -1088,7 +1154,7 @@ function fillMealWith(meal,items,from){
   const prev=log.meals[meal];
   const keep=prev.filter(it=>!names.includes(it.n));
   log.meals[meal]=items.map(x=>({n:x.n,g:x.g,eaten:!!(prev.find(o=>o.n===x.n)||{}).eaten})).concat(keep);
-  saveLog();closeModal(from);goto("page-diary");
+  saveLog();if(from)closeModal(from);goto("page-diary");
   toast("已填入餐盘（待吃状态）✅ 吃完后记得打勾计入完成度");
 }
 function fillRef(meal){
@@ -1398,8 +1464,9 @@ function doSwap(name){
 function dayMapAll(){
   const map={};
   for(const d in dayHist)map[d]=dayHist[d];
+  // 当前工作日志（可能是今天，也可能是补记中的某天）
   const t=dayTotalsOf(log);
-  if(t.k>0||log.water>0)map[todayKey()]={k:round(t.k),p:round(t.p),f:round(t.f),cb:round(t.cb),water:log.water||0};
+  if(t.k>0||log.water>0)map[log.date]={meals:log.meals,water:log.water||0,k:round(t.k),p:round(t.p),f:round(t.f),cb:round(t.cb)};
   return map;
 }
 function dateKeyOf(y,m,d){return y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0")}
@@ -1449,7 +1516,10 @@ function calClick(key){
   const map=dayMapAll();
   const v=map[key],w=weights[key];
   const el=$("#cal-detail");el.style.display="";
-  if(!v&&!w){el.innerHTML=`<h2>📅 ${key}</h2><div class="hint" style="margin-top:8px">这一天没有记录。</div>`;return}
+  if(!v&&!w){
+    el.innerHTML=`<h2>📅 ${key}</h2><div class="hint" style="margin-top:8px">这一天没有记录。</div>${key===todayKey()?'<button class="btn small" style="margin-top:10px" onclick="goto(\'page-diary\')">→ 去填今天的餐盘</button>':`<button class="btn small" style="margin-top:10px;background:var(--blue)" onclick="switchDate('${key}')">✏️ 补记这一天</button>`}`;
+    return;
+  }
   const dow=["周日","周一","周二","周三","周四","周五","周六"][new Date(key+"T00:00:00").getDay()];
   let html=`<h2>📅 ${key} ${dow}</h2>`;
   if(v){
@@ -1463,7 +1533,13 @@ function calClick(key){
     </div>`;
   }
   if(w)html+=`<div class="pill-row"><div class="pill">⚖️ 当日体重 <b>${w} kg</b></div></div>`;
+  // 当天明细
+  if(v&&v.meals){
+    const lines=MEALS.filter(([m])=>v.meals[m]&&v.meals[m].length).map(([m,label])=>`<div class="hint" style="margin-top:6px"><b>${label}</b>：${v.meals[m].map(it=>it.n+" "+it.g+"g").join("、")}</div>`).join("");
+    if(lines)html+=`<div style="margin-top:8px;background:#f7faf8;border-radius:10px;padding:10px 12px">${lines}</div>`;
+  }
   if(key===todayKey())html+=`<button class="btn small" style="margin-top:10px" onclick="goto('page-diary')">→ 去填今天的餐盘</button>`;
+  else html+=`<button class="btn small" style="margin-top:10px;background:var(--blue)" onclick="switchDate('${key}')">✏️ ${key===log.date?"继续编辑这一天":"补记 / 编辑这一天"}</button>`;
   el.innerHTML=html;
 }
 $("#cal-prev").onclick=()=>{calM--;if(calM<0){calM=11;calY--}selDate=null;renderCal();$("#cal-detail").style.display="none"};
